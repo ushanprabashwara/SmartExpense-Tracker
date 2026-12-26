@@ -56,10 +56,10 @@ export const AboutView: React.FC = () => {
               <Info size={18} className="text-emerald-500" /> Project Objective
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              The <strong>Smart Personal Expense Tracker</strong> is an offline-first, client-side personal finance solution designed to empower users to manage their cashflow. By tracking incomes and expenses, implementing active monthly budgets, tracking savings milestones, and alerting about upcoming utility bill deadlines, users can gain full awareness of their spending behaviors.
+              The <strong>Smart Personal Expense Tracker</strong> is a personal finance web app designed to empower users to manage their cashflow. By tracking incomes and expenses, implementing active monthly budgets, tracking savings milestones, and alerting about upcoming utility bill deadlines, users can gain full awareness of their spending behaviors.
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              All financial data is securely serialized directly in the client's local browser storage. There is no background data collection, no database subscription fees, and no sensitive cloud accounts required, making the application extremely private and 100% compliant with static host platforms like GitHub Pages.
+              Your financial data is stored in a Supabase database under your own account, so it is available on every device you sign in to. Database security rules limit each account to its own records. An internet connection is required.
             </p>
           </div>
 

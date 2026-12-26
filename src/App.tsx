@@ -5,6 +5,9 @@
 
 import React, { useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthScreen } from './components/AuthScreen';
+import { ImportBanner } from './components/ImportBanner';
 import { Sidebar } from './components/Sidebar';
 import { DashboardView } from './components/DashboardView';
 import { IncomeView } from './components/IncomeView';
@@ -98,7 +101,8 @@ function MainAppContent() {
       {/* Primary Workspace column */}
       <main className="flex-1 lg:h-screen overflow-y-auto px-4 py-6 md:px-8 lg:py-8">
         <div className="max-w-6xl mx-auto space-y-6">
-          
+          <ImportBanner />
+
           {/* Active View Router */}
           {activeTab === 'dashboard' && (
             <DashboardView onNavigate={setActiveTab} onQuickAdd={handleOpenQuickAdd} />
@@ -251,10 +255,27 @@ function MainAppContent() {
   );
 }
 
-export default function App() {
+// Shows the tracker only to signed-in users.
+function AuthGate() {
+  const { session, loading, isRecovering } = useAuth();
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading...</div>;
+  }
+  if (!session || isRecovering) {
+    return <AuthScreen />;
+  }
   return (
-    <AppProvider>
+    <AppProvider key={session.user.id}>
       <MainAppContent />
     </AppProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AuthGate />
+    </AuthProvider>
   );
 }

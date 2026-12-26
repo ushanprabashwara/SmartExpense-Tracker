@@ -1,11 +1,13 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Transaction, 
   SavingsGoal, 
   BillReminder, 
   AppSettings, 
-  CURRENCIES 
 } from '../types';
+import * as db from '../lib/database';
+import { readBrowserData, removeBrowserData } from '../lib/browserData';
+import { useAuth } from './AuthContext';
 
 interface AppContextType {
   transactions: Transaction[];
@@ -25,116 +27,87 @@ interface AppContextType {
   toggleBillReminder: (id: string) => void;
   updateBudget: (limit: number) => void;
   updateSettings: (settings: Partial<AppSettings>) => void;
-  clearAllData: () => void;
+  clearAllData: () => Promise<boolean>;
   exportToCSV: () => void;
   getBackupJSON: () => string;
-  restoreFromJSON: (jsonStr: string) => boolean;
+  restoreFromJSON: (jsonStr: string) => Promise<boolean>;
+  browserData: db.AppData | null; // left over from the browser-only version
+  importBrowserData: () => Promise<boolean>;
+  discardBrowserData: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const EMPTY_TRANSACTIONS: Transaction[] = [];
-const EMPTY_SAVINGS: SavingsGoal[] = [];
-const EMPTY_REMINDERS: BillReminder[] = [];
-
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
-  const [billReminders, setBillReminders] = useState<BillReminder[]>([]);
-  const [budget, setBudget] = useState<number>(0);
-  const [settings, setSettings] = useState<AppSettings>({ theme: 'light', currency: 'USD' });
-  const [isLoaded, setIsLoaded] = useState(false);
+  const userId = useAuth().session!.user.id;
+  const [data, setData] = useState<db.AppData>(db.EMPTY_DATA);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [syncError, setSyncError] = useState('');
+  const [browserData, setBrowserData] = useState(readBrowserData);
+  const { transactions, savingsGoals, billReminders, budget, settings } = data;
 
-  // Load from LocalStorage
-  useEffect(() => {
-    try {
-      const storedTx = localStorage.getItem('smart_expense_transactions');
-      const storedSavings = localStorage.getItem('smart_expense_savings');
-      const storedReminders = localStorage.getItem('smart_expense_reminders');
-      const storedBudget = localStorage.getItem('smart_expense_budget');
-      const storedSettings = localStorage.getItem('smart_expense_settings');
+  // Writes run one at a time, in the order they were made.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const writeCount = useRef(0);
 
-      if (storedTx) {
-        setTransactions(JSON.parse(storedTx));
-      } else {
-        setTransactions(EMPTY_TRANSACTIONS);
-        localStorage.setItem('smart_expense_transactions', JSON.stringify(EMPTY_TRANSACTIONS));
-      }
-
-      if (storedSavings) {
-        setSavingsGoals(JSON.parse(storedSavings));
-      } else {
-        setSavingsGoals(EMPTY_SAVINGS);
-        localStorage.setItem('smart_expense_savings', JSON.stringify(EMPTY_SAVINGS));
-      }
-
-      if (storedReminders) {
-        setBillReminders(JSON.parse(storedReminders));
-      } else {
-        setBillReminders(EMPTY_REMINDERS);
-        localStorage.setItem('smart_expense_reminders', JSON.stringify(EMPTY_REMINDERS));
-      }
-
-      if (storedBudget) {
-        setBudget(Number(storedBudget));
-      } else {
-        setBudget(0);
-        localStorage.setItem('smart_expense_budget', '0');
-      }
-
-      if (storedSettings) {
-        const parsedSettings = JSON.parse(storedSettings);
-        setSettings(parsedSettings);
-        // Apply theme immediately
-        if (parsedSettings.theme === 'dark') {
-          document.documentElement.classList.add('dark');
-        } else {
-          document.documentElement.classList.remove('dark');
-        }
-      } else {
-        const defaultSettings: AppSettings = { theme: 'light', currency: 'USD' };
-        setSettings(defaultSettings);
-        localStorage.setItem('smart_expense_settings', JSON.stringify(defaultSettings));
-      }
-    } catch (e) {
-      console.error('Error loading data from localStorage', e);
-    } finally {
-      setIsLoaded(true);
-    }
+  const refresh = useCallback(async () => {
+    await queue.current;
+    const countBefore = writeCount.current;
+    const loaded = await db.loadData();
+    // Skip the result if something was changed while it was loading.
+    if (countBefore === writeCount.current) setData(loaded);
   }, []);
 
-  // Save changes to LocalStorage
-  useEffect(() => {
-    if (!isLoaded) return;
-    localStorage.setItem('smart_expense_transactions', JSON.stringify(transactions));
-  }, [transactions, isLoaded]);
+  const load = useCallback(() => {
+    setStatus('loading');
+    refresh().then(
+      () => setStatus('ready'),
+      (e) => {
+        console.error('Error loading data', e);
+        setStatus('failed');
+      }
+    );
+  }, [refresh]);
 
-  useEffect(() => {
-    if (!isLoaded) return;
-    localStorage.setItem('smart_expense_savings', JSON.stringify(savingsGoals));
-  }, [savingsGoals, isLoaded]);
+  useEffect(load, [load]);
 
+  // Pick up changes made on other devices when the user comes back to the tab.
   useEffect(() => {
-    if (!isLoaded) return;
-    localStorage.setItem('smart_expense_reminders', JSON.stringify(billReminders));
-  }, [billReminders, isLoaded]);
+    const handleVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refresh().catch(e => console.error('Error refreshing data', e));
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisible);
+    return () => document.removeEventListener('visibilitychange', handleVisible);
+  }, [refresh]);
 
+  // Manage class on root for theme
   useEffect(() => {
-    if (!isLoaded) return;
-    localStorage.setItem('smart_expense_budget', budget.toString());
-  }, [budget, isLoaded]);
+    document.documentElement.classList.toggle('dark', settings.theme === 'dark');
+    return () => document.documentElement.classList.remove('dark');
+  }, [settings.theme]);
 
-  useEffect(() => {
-    if (!isLoaded) return;
-    localStorage.setItem('smart_expense_settings', JSON.stringify(settings));
-    
-    // Manage class on body/root for theme
-    if (settings.theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [settings, isLoaded]);
+  // Sends a change to the database. Returns false and shows a message if it fails.
+  const save = (write: () => Promise<void>): Promise<boolean> => {
+    writeCount.current += 1;
+    const result = queue.current.then(write).then(
+      () => true,
+      (e) => {
+        console.error('Error saving data', e);
+        setSyncError(e instanceof Error ? e.message : String(e));
+        // Show what is really stored.
+        setTimeout(() => refresh().catch(err => console.error('Error refreshing data', err)));
+        return false;
+      }
+    );
+    queue.current = result;
+    return result;
+  };
+
+  const setList = <K extends db.ListName>(name: K, change: (list: db.AppData[K]) => db.AppData[K]) => {
+    setData(prev => ({ ...prev, [name]: change(prev[name]) }));
+  };
 
   // Transaction Actions
   const addTransaction = (tx: Omit<Transaction, 'id'>) => {
@@ -142,15 +115,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...tx,
       id: 'tx_' + Date.now() + Math.random().toString(36).substring(2, 7)
     };
-    setTransactions(prev => [newTx, ...prev]);
+    setList('transactions', prev => [newTx, ...prev]);
+    save(() => db.insertItem('transactions', newTx));
   };
 
   const updateTransaction = (tx: Transaction) => {
-    setTransactions(prev => prev.map(item => item.id === tx.id ? tx : item));
+    setList('transactions', prev => prev.map(item => item.id === tx.id ? tx : item));
+    save(() => db.updateItem('transactions', tx));
   };
 
   const deleteTransaction = (id: string) => {
-    setTransactions(prev => prev.filter(item => item.id !== id));
+    setList('transactions', prev => prev.filter(item => item.id !== id));
+    save(() => db.deleteItem('transactions', id));
   };
 
   // Savings Goal Actions
@@ -161,7 +137,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       completed: goal.currentSavings >= goal.targetAmount,
       dateCreated: new Date().toISOString().split('T')[0]
     };
-    setSavingsGoals(prev => [...prev, newGoal]);
+    setList('savingsGoals', prev => [...prev, newGoal]);
+    save(() => db.insertItem('savingsGoals', newGoal));
   };
 
   const updateSavingsGoal = (goal: SavingsGoal) => {
@@ -169,11 +146,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...goal,
       completed: goal.currentSavings >= goal.targetAmount
     };
-    setSavingsGoals(prev => prev.map(item => item.id === goal.id ? updatedGoal : item));
+    setList('savingsGoals', prev => prev.map(item => item.id === goal.id ? updatedGoal : item));
+    save(() => db.updateItem('savingsGoals', updatedGoal));
   };
 
   const deleteSavingsGoal = (id: string) => {
-    setSavingsGoals(prev => prev.filter(item => item.id !== id));
+    setList('savingsGoals', prev => prev.filter(item => item.id !== id));
+    save(() => db.deleteItem('savingsGoals', id));
   };
 
   // Bill Reminder Actions
@@ -183,45 +162,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: 'br_' + Date.now() + Math.random().toString(36).substring(2, 7),
       isPaid: false
     };
-    setBillReminders(prev => [...prev, newReminder]);
+    setList('billReminders', prev => [...prev, newReminder]);
+    save(() => db.insertItem('billReminders', newReminder));
   };
 
   const updateBillReminder = (reminder: BillReminder) => {
-    setBillReminders(prev => prev.map(item => item.id === reminder.id ? reminder : item));
+    setList('billReminders', prev => prev.map(item => item.id === reminder.id ? reminder : item));
+    save(() => db.updateItem('billReminders', reminder));
   };
 
   const deleteBillReminder = (id: string) => {
-    setBillReminders(prev => prev.filter(item => item.id !== id));
+    setList('billReminders', prev => prev.filter(item => item.id !== id));
+    save(() => db.deleteItem('billReminders', id));
   };
 
   const toggleBillReminder = (id: string) => {
-    setBillReminders(prev => prev.map(item => {
-      if (item.id === id) {
-        return { ...item, isPaid: !item.isPaid };
-      }
-      return item;
-    }));
+    const reminder = billReminders.find(item => item.id === id);
+    if (reminder) updateBillReminder({ ...reminder, isPaid: !reminder.isPaid });
   };
 
   const updateBudget = (limit: number) => {
-    setBudget(limit);
+    setData(prev => ({ ...prev, budget: limit }));
+    save(() => db.saveSettings(userId, { budget: limit }));
   };
 
   const updateSettings = (newSettings: Partial<AppSettings>) => {
-    setSettings(prev => ({ ...prev, ...newSettings }));
+    setData(prev => ({ ...prev, settings: { ...prev.settings, ...newSettings } }));
+    save(() => db.saveSettings(userId, newSettings));
   };
 
-  const clearAllData = () => {
-    setTransactions([]);
-    setSavingsGoals([]);
-    setBillReminders([]);
-    setBudget(2500);
-    setSettings({ theme: 'light', currency: 'USD' });
-    localStorage.removeItem('smart_expense_transactions');
-    localStorage.removeItem('smart_expense_savings');
-    localStorage.removeItem('smart_expense_reminders');
-    localStorage.removeItem('smart_expense_budget');
-    localStorage.removeItem('smart_expense_settings');
+  const clearAllData = async () => {
+    const ok = await save(() => db.deleteAllData(userId));
+    if (ok) setData(db.EMPTY_DATA);
+    return ok;
   };
 
   const exportToCSV = () => {
@@ -260,30 +233,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return JSON.stringify(data, null, 2);
   };
 
-  const restoreFromJSON = (jsonStr: string): boolean => {
+  const restoreFromJSON = async (jsonStr: string): Promise<boolean> => {
+    let parsed: any;
     try {
-      const parsed = JSON.parse(jsonStr);
-      if (parsed.transactions && Array.isArray(parsed.transactions)) {
-        setTransactions(parsed.transactions);
-      }
-      if (parsed.savingsGoals && Array.isArray(parsed.savingsGoals)) {
-        setSavingsGoals(parsed.savingsGoals);
-      }
-      if (parsed.billReminders && Array.isArray(parsed.billReminders)) {
-        setBillReminders(parsed.billReminders);
-      }
-      if (parsed.budget !== undefined) {
-        setBudget(Number(parsed.budget));
-      }
-      if (parsed.settings) {
-        setSettings(parsed.settings);
-      }
-      return true;
+      parsed = JSON.parse(jsonStr);
     } catch (e) {
       console.error('Error parsing backup JSON', e);
       return false;
     }
+    if (!parsed || typeof parsed !== 'object') return false;
+
+    // Only the parts present in the file are replaced.
+    const names = (['transactions', 'savingsGoals', 'billReminders'] as const)
+      .filter(name => Array.isArray(parsed[name]));
+    const changes: Partial<AppSettings> & { budget?: number } = {};
+    if (parsed.budget !== undefined) changes.budget = Number(parsed.budget);
+    if (parsed.settings?.theme) changes.theme = parsed.settings.theme;
+    if (parsed.settings?.currency) changes.currency = parsed.settings.currency;
+    if (names.length === 0 && Object.keys(changes).length === 0) return false;
+
+    const ok = await save(async () => {
+      for (const name of names) await db.replaceList(userId, name, parsed[name]);
+      if (Object.keys(changes).length > 0) await db.saveSettings(userId, changes);
+    });
+    if (ok) await refresh().catch(e => console.error('Error refreshing data', e));
+    return ok;
   };
+
+  const importBrowserData = async () => {
+    if (!browserData) return false;
+    const ok = await save(() => db.mergeData(userId, browserData));
+    if (ok) {
+      // Remove the local copy only once it is safely in the account.
+      removeBrowserData();
+      setBrowserData(null);
+      await refresh().catch(e => console.error('Error refreshing data', e));
+    }
+    return ok;
+  };
+
+  const discardBrowserData = () => {
+    removeBrowserData();
+    setBrowserData(null);
+  };
+
+  if (status === 'loading') {
+    return <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading your data...</div>;
+  }
+  if (status === 'failed') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-4 text-center text-sm text-slate-600">
+        <p>Could not load your data. Check your internet connection.</p>
+        <button onClick={load} className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl cursor-pointer">
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   return (
     <AppContext.Provider value={{
@@ -307,9 +313,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       clearAllData,
       exportToCSV,
       getBackupJSON,
-      restoreFromJSON
+      restoreFromJSON,
+      browserData,
+      importBrowserData,
+      discardBrowserData
     }}>
       {children}
+      {syncError && (
+        <div role="alert" className="fixed bottom-4 right-4 z-[60] max-w-sm p-4 rounded-xl bg-rose-600 text-white text-xs shadow-lg space-y-2">
+          <p>Your change could not be saved: {syncError}</p>
+          <button onClick={() => setSyncError('')} className="font-semibold underline cursor-pointer">Dismiss</button>
+        </div>
+      )}
     </AppContext.Provider>
   );
 };

@@ -12,9 +12,11 @@ import {
   Menu,
   X,
   PlusCircle,
-  History
+  History,
+  LogOut
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { CURRENCIES } from '../types';
 
 interface SidebarProps {
@@ -25,6 +27,7 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, onQuickAdd }) => {
   const { settings, transactions, budget } = useApp();
+  const { session, signOut } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
 
   const currencySymbol = CURRENCIES.find(c => c.code === settings.currency)?.symbol || '$';
@@ -168,6 +171,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, onQui
             <PlusCircle size={14} />
             Quick Income
           </button>
+          <div className="pt-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+            <span className="truncate" title={session?.user.email}>{session?.user.email}</span>
+            <button
+              onClick={signOut}
+              className="flex items-center gap-1 shrink-0 hover:text-white cursor-pointer"
+            >
+              <LogOut size={12} />
+              Sign out
+            </button>
+          </div>
           <div className="pt-2 text-[10px] text-slate-500 text-center">
             © 2026 Ushan Prabashwara. All rights reserved.
           </div>

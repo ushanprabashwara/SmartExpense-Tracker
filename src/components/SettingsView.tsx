@@ -48,7 +48,7 @@ export const SettingsView: React.FC = () => {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      triggerStatus('success', 'Local storage state backup JSON downloaded successfully.');
+      triggerStatus('success', 'Backup file downloaded successfully.');
     } catch (e) {
       triggerStatus('error', 'Failed to generate backup file.');
     }
@@ -60,14 +60,13 @@ export const SettingsView: React.FC = () => {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       const content = event.target?.result as string;
-      const success = restoreFromJSON(content);
+      const success = await restoreFromJSON(content);
       if (success) {
-        triggerStatus('success', 'Financial database state restored successfully! Reloading...');
-        setTimeout(() => window.location.reload(), 1500);
+        triggerStatus('success', 'Backup restored to your account.');
       } else {
-        triggerStatus('error', 'Malformed JSON file. Restore aborted.');
+        triggerStatus('error', 'Restore failed. Check that this is a valid backup file.');
       }
     };
     reader.readAsText(file);
@@ -75,11 +74,11 @@ export const SettingsView: React.FC = () => {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleResetAll = () => {
-    if (confirm('CRITICAL WARNING: This will permanently wipe all transactions, savings goals, bill reminders, and settings. This operation is irreversible. Do you wish to continue?')) {
-      clearAllData();
-      triggerStatus('success', 'All local data was successfully cleared.');
-      setTimeout(() => window.location.reload(), 1000);
+  const handleResetAll = async () => {
+    if (confirm('CRITICAL WARNING: This will permanently wipe all transactions, savings goals, bill reminders, and settings from your account, on every device. This operation is irreversible. Do you wish to continue?')) {
+      if (await clearAllData()) {
+        triggerStatus('success', 'All your data was cleared.');
+      }
     }
   };
 
@@ -191,9 +190,9 @@ export const SettingsView: React.FC = () => {
                 <div className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 text-rose-500">
                   <Trash2 size={15} />
                 </div>
-                <span>Clear all stored local sessions</span>
+                <span>Delete all my data</span>
               </div>
-              <span className="text-[10px] text-rose-400 font-bold uppercase">Reset Storage</span>
+              <span className="text-[10px] text-rose-400 font-bold uppercase">Reset</span>
             </button>
           </div>
         </div>

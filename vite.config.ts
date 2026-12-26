@@ -5,7 +5,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    base: './',
+    base: '/SmartExpense-Tracker/',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

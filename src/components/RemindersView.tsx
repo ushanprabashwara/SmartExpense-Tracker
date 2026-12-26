@@ -258,7 +258,7 @@ export const RemindersView: React.FC = () => {
           </div>
           
           <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 italic">
-            * Paid history clears automatically when resetting all local storage.
+            * Paid history clears automatically when you delete all your data.
           </div>
         </div>
 

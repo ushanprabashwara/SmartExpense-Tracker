@@ -179,9 +179,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold uppercase tracking-wide text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/20 dark:text-rose-300">
           TO CHANGE THE CURRENCY, PLEASE GO TO SETTINGS AND SELECT YOUR PREFERRED OPTION.
         </div>
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold uppercase tracking-wide text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/20 dark:text-rose-300">
-          PLEASE USE THIS APPLICATION USING A SINGLE BROWSER (E.G., CHROME OR EDGE).
-        </div>
       </div>
 
       {/* Summary Stats Grid */}
