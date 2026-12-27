@@ -7,6 +7,8 @@ interface AuthContextType {
   loading: boolean;
   isRecovering: boolean; // arrived from a password reset email
   finishRecovery: () => void;
+  hasWeakPassword: boolean;
+  setHasWeakPassword: (weak: boolean) => void;
   signOut: () => Promise<void>;
 }
 
@@ -17,11 +19,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
   const [isRecovering, setIsRecovering] = useState(false);
 
+  const [hasWeakPassword, setHasWeakPassword] = useState(false);
+
   useEffect(() => {
     // Also fires once on startup with the stored session (or null).
     const { data } = supabase.auth.onAuthStateChange((event, newSession) => {
       if (event === 'PASSWORD_RECOVERY') setIsRecovering(true);
-      if (event === 'SIGNED_OUT') setIsRecovering(false);
+      if (event === 'SIGNED_OUT') {
+        setIsRecovering(false);
+        setHasWeakPassword(false);
+      }
       setSession(newSession);
       setLoading(false);
     });
@@ -37,7 +44,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ session, loading, isRecovering, finishRecovery, signOut }}>
+    <AuthContext.Provider value={{ session, loading, isRecovering, finishRecovery, hasWeakPassword, setHasWeakPassword, signOut }}>
       {children}
     </AuthContext.Provider>
   );

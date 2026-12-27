@@ -30,6 +30,17 @@ SmartExpense Tracker uses Supabase for sign-in and data storage. The browser tal
 | Email and password | **Authentication → Sign In / Providers → Email** |
 | Google | **Authentication → Sign In / Providers → Google**, with OAuth credentials from Google Cloud Console |
 
+### Password rules
+
+The app requires at least 10 characters with uppercase, lowercase, a number and a symbol. The check in the browser can be bypassed, so set the same rules in Supabase under **Authentication → Sign In / Providers → Email**:
+
+- **Minimum password length:** 10
+- **Password requirements:** lowercase, uppercase letters, digits and symbols
+
+If you change the rules, update [`src/lib/password.ts`](../src/lib/password.ts) too.
+
+### Redirect URLs
+
 Under **Authentication → URL Configuration**, add each address the app runs on to the redirect URLs:
 
 - `http://localhost:3000/**`

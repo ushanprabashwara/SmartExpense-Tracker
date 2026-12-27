@@ -8,6 +8,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthScreen } from './components/AuthScreen';
 import { ImportBanner } from './components/ImportBanner';
+import { WeakPasswordBanner } from './components/WeakPasswordBanner';
 import { Sidebar } from './components/Sidebar';
 import { DashboardView } from './components/DashboardView';
 import { IncomeView } from './components/IncomeView';
@@ -101,6 +102,7 @@ function MainAppContent() {
       {/* Primary Workspace column */}
       <main className="flex-1 lg:h-screen overflow-y-auto px-4 py-6 md:px-8 lg:py-8">
         <div className="max-w-6xl mx-auto space-y-6">
+          <WeakPasswordBanner />
           <ImportBanner />
 
           {/* Active View Router */}
