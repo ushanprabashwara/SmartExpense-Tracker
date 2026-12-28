@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { spentInMonth } from './lib/budget';
 import { AppProvider, useApp } from './context/AppContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthScreen } from './components/AuthScreen';
@@ -22,6 +23,7 @@ import { AboutView } from './components/AboutView';
 import { TransactionsTable } from './components/TransactionsTable';
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_METHODS, CURRENCIES } from './types';
 import { X, Info } from 'lucide-react';
+import { localDate } from './lib/date';
 
 function MainAppContent() {
   const { addTransaction, settings, budget, transactions } = useApp();
@@ -33,7 +35,7 @@ function MainAppContent() {
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(localDate());
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
 
@@ -45,7 +47,7 @@ function MainAppContent() {
     setAmount('');
     setCategory(type === 'income' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]);
     setPaymentMethod(PAYMENT_METHODS[0]);
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(localDate());
     setNotes('');
     setFormError('');
   };
@@ -65,11 +67,9 @@ function MainAppContent() {
     }
 
     if (quickAddType === 'expense' && budget > 0) {
-      const totalExpense = transactions
-        .filter(t => t.type === 'expense')
-        .reduce((sum, t) => sum + t.amount, 0);
-      const predictedTotal = totalExpense + val;
-      
+      // Checked against the month the expense is dated in.
+      const predictedTotal = spentInMonth(transactions, date.slice(0, 7)) + val;
+
       if (predictedTotal > budget) {
         if (!confirm(`Warning: Adding this expense will exceed your monthly budget of ${currencySymbol}${budget}. (New Total Spent: ${currencySymbol}${predictedTotal.toFixed(2)}). Continue?`)) {
           return;

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Transaction, INCOME_CATEGORIES, CURRENCIES } from '../types';
+import { localDate } from '../lib/date';
 
 export const IncomeView: React.FC = () => {
   const { transactions, addTransaction, updateTransaction, deleteTransaction, settings } = useApp();
@@ -29,7 +30,7 @@ export const IncomeView: React.FC = () => {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(INCOME_CATEGORIES[0]);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(localDate());
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
 
@@ -68,7 +69,7 @@ export const IncomeView: React.FC = () => {
     setTitle('');
     setAmount('');
     setCategory(INCOME_CATEGORIES[0]);
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(localDate());
     setNotes('');
     setFormError('');
     setIsModalOpen(true);

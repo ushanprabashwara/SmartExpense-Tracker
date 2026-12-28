@@ -12,7 +12,9 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { spentInMonth } from '../lib/budget';
 import { Transaction, EXPENSE_CATEGORIES, PAYMENT_METHODS, CURRENCIES } from '../types';
+import { localDate } from '../lib/date';
 
 export const ExpensesView: React.FC = () => {
   const { transactions, addTransaction, updateTransaction, deleteTransaction, settings, budget } = useApp();
@@ -30,7 +32,7 @@ export const ExpensesView: React.FC = () => {
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(localDate());
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
 
@@ -70,7 +72,7 @@ export const ExpensesView: React.FC = () => {
     setAmount('');
     setCategory(EXPENSE_CATEGORIES[0]);
     setPaymentMethod(PAYMENT_METHODS[0]);
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(localDate());
     setNotes('');
     setFormError('');
     setIsModalOpen(true);
@@ -118,7 +120,8 @@ export const ExpensesView: React.FC = () => {
     };
 
     // Budget warning calculations
-    const predictedTotal = totalExpense - (editingTransaction?.amount || 0) + parsedAmount;
+    // Checked against the month the expense is dated in.
+    const predictedTotal = spentInMonth(transactions, date.slice(0, 7), editingTransaction?.id) + parsedAmount;
     if (budget > 0 && predictedTotal > budget) {
       if (!confirm(`Warning: Adding this expense will exceed your monthly budget limit of ${currencySymbol}${budget} (Estimated spent: ${currencySymbol}${predictedTotal.toFixed(2)}). Do you wish to continue?`)) {
         return;

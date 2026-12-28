@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BillReminder, EXPENSE_CATEGORIES, CURRENCIES } from '../types';
+import { localDate } from '../lib/date';
 
 export const RemindersView: React.FC = () => {
   const { billReminders, addBillReminder, deleteBillReminder, toggleBillReminder, settings } = useApp();
@@ -19,7 +20,7 @@ export const RemindersView: React.FC = () => {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [billName, setBillName] = useState('');
-  const [dueDate, setDueDate] = useState(new Date().toISOString().split('T')[0]);
+  const [dueDate, setDueDate] = useState(localDate());
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
   const [formError, setFormError] = useState('');
@@ -27,7 +28,7 @@ export const RemindersView: React.FC = () => {
   const currencySymbol = CURRENCIES.find(c => c.code === settings.currency)?.symbol || '$';
 
   // Date threshold calculations
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = localDate();
   const todayDate = new Date(todayStr);
 
   const unpaidReminders = billReminders.filter(r => !r.isPaid);
@@ -83,7 +84,7 @@ export const RemindersView: React.FC = () => {
     setIsModalOpen(false);
     setBillName('');
     setAmount('');
-    setDueDate(new Date().toISOString().split('T')[0]);
+    setDueDate(localDate());
   };
 
   const handleDeleteReminder = (id: string, name: string) => {

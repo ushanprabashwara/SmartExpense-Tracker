@@ -16,6 +16,7 @@ import {
   LogOut
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { spentInMonth } from '../lib/budget';
 import { useAuth } from '../context/AuthContext';
 import { CURRENCIES } from '../types';
 
@@ -124,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, onQui
           </div>
           <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
             <span>Budget: {currencySymbol}{budget}</span>
-            <span>Used: {Math.round((totalExpense / (budget || 1)) * 100)}%</span>
+            <span>Used: {Math.round((spentInMonth(transactions) / (budget || 1)) * 100)}%</span>
           </div>
         </div>
 

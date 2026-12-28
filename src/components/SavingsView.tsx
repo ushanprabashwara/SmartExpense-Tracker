@@ -287,7 +287,8 @@ export const SavingsView: React.FC = () => {
                     <form onSubmit={handleQuickContribute} className="flex items-center gap-1.5 w-full animate-fade-in">
                       <input 
                         type="number"
-                        min="1"
+                        step="0.01"
+                        min="0.01"
                         required
                         placeholder="Amt"
                         value={contributeAmount}
@@ -369,7 +370,8 @@ export const SavingsView: React.FC = () => {
                   </label>
                   <input 
                     type="number"
-                    min="1"
+                    step="0.01"
+                    min="0.01"
                     required
                     placeholder="e.g. 2500"
                     value={targetAmount}
@@ -383,6 +385,7 @@ export const SavingsView: React.FC = () => {
                   </label>
                   <input 
                     type="number"
+                    step="0.01"
                     min="0"
                     placeholder="e.g. 100"
                     value={currentSavings}

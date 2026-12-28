@@ -14,7 +14,9 @@ import {
   Receipt
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { incomeInMonth, spentInMonth } from '../lib/budget';
 import { Transaction, BillReminder, CURRENCIES } from '../types';
+import { localDate } from '../lib/date';
 
 interface DashboardViewProps {
   onNavigate: (tab: string) => void;
@@ -66,8 +68,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
   const currentBalance = totalIncome - totalExpense;
 
   // Budget calculations
-  const budgetUsagePercent = budget > 0 ? (totalExpense / budget) * 100 : 0;
-  const remainingBudget = budget - totalExpense;
+  const monthSpent = spentInMonth(transactions);
+  const budgetUsagePercent = budget > 0 ? (monthSpent / budget) * 100 : 0;
+  const remainingBudget = budget - monthSpent;
 
   // Savings progress
   const totalSavingsTarget = savingsGoals.reduce((sum, g) => sum + g.targetAmount, 0);
@@ -75,7 +78,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
   const savingsProgressPercent = totalSavingsTarget > 0 ? (totalSavingsSaved / totalSavingsTarget) * 100 : 0;
 
   // Reminders due calculations
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = localDate();
   const todayDate = new Date(todayStr);
 
   const unpaidReminders = billReminders.filter(r => !r.isPaid);
@@ -101,7 +104,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
   if (budgetUsagePercent >= 80) {
     insights.push({
       type: 'warning',
-      text: `Alert: You've consumed ${budgetUsagePercent.toFixed(1)}% of your monthly budget (${symbol}${totalExpense.toFixed(2)} out of ${symbol}${budget}). Consider restricting non-essential purchases.`
+      text: `Alert: You've consumed ${budgetUsagePercent.toFixed(1)}% of your monthly budget (${symbol}${monthSpent.toFixed(2)} out of ${symbol}${budget}). Consider restricting non-essential purchases.`
     });
   } else if (budgetUsagePercent >= 50) {
     insights.push({
@@ -122,17 +125,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
     });
   }
 
-  if (totalIncome > 0 && totalExpense > 0) {
-    const savingsRate = ((totalIncome - totalExpense) / totalIncome) * 100;
+  const monthIncome = incomeInMonth(transactions);
+  if (monthIncome > 0 && monthSpent > 0) {
+    const savingsRate = ((monthIncome - monthSpent) / monthIncome) * 100;
     if (savingsRate > 20) {
       insights.push({
         type: 'success',
-        text: `Superb: Your current savings rate is ${savingsRate.toFixed(1)}% of your income, exceeding the recommended 20% benchmark!`
+        text: `Superb: You've saved ${savingsRate.toFixed(1)}% of this month's income, exceeding the recommended 20% benchmark!`
       });
     } else if (savingsRate > 0) {
       insights.push({
         type: 'info',
-        text: `Info: You're saving ${savingsRate.toFixed(1)}% of your monthly income. Aim for 20% to accelerate your savings goals.`
+        text: `Info: You've saved ${savingsRate.toFixed(1)}% of this month's income. Aim for 20% to accelerate your savings goals.`
       });
     }
   }

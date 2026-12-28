@@ -11,18 +11,24 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CURRENCIES } from '../types';
+import { Backup, parseBackup } from '../lib/backup';
+import { RestoreDialog } from './RestoreDialog';
+import { localDate } from '../lib/date';
 
 export const SettingsView: React.FC = () => {
   const { 
     settings, 
     updateSettings, 
     getBackupJSON, 
-    restoreFromJSON, 
+    restoreBackup, 
+    refreshData, 
     clearAllData 
   } = useApp();
 
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // A checked backup that is waiting for the user to confirm.
+  const [pending, setPending] = useState<{ backup: Backup; fileName: string } | null>(null);
 
   const handleCurrencyChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const currency = e.target.value;
@@ -43,7 +49,7 @@ export const SettingsView: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `smart_expense_backup_${new Date().toISOString().split('T')[0]}.json`;
+      link.download = `smart_expense_backup_${localDate()}.json`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -54,24 +60,33 @@ export const SettingsView: React.FC = () => {
     }
   };
 
-  // Upload JSON file and restore
-  const handleRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Read and check the chosen file, then ask before changing anything.
+  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset so that the same file can be chosen again.
+    e.target.value = '';
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const content = event.target?.result as string;
-      const success = await restoreFromJSON(content);
-      if (success) {
-        triggerStatus('success', 'Backup restored to your account.');
-      } else {
-        triggerStatus('error', 'Restore failed. Check that this is a valid backup file.');
-      }
-    };
-    reader.readAsText(file);
-    // Reset file input
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    try {
+      const backup = parseBackup(await file.text());
+      // Compare with what is stored now, including changes from other devices.
+      await refreshData().catch(() => {
+        throw new Error('Could not check your current data. Check your internet connection.');
+      });
+      setPending({ backup, fileName: file.name });
+    } catch (err) {
+      triggerStatus('error', err instanceof Error ? err.message : 'Could not read the file.');
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!pending) return;
+    setPending(null);
+    if (await restoreBackup(pending.backup)) {
+      triggerStatus('success', 'Backup restored to your account.');
+    } else {
+      triggerStatus('error', 'Restore did not finish. Check your data, then try again.');
+    }
   };
 
   const handleResetAll = async () => {
@@ -93,6 +108,16 @@ export const SettingsView: React.FC = () => {
           Personalize your layout views, manage system currencies, and download ledger backups.
         </p>
       </div>
+
+      {pending && (
+        <RestoreDialog
+          backup={pending.backup}
+          fileName={pending.fileName}
+          onDownloadCurrent={handleBackup}
+          onCancel={() => setPending(null)}
+          onConfirm={handleConfirmRestore}
+        />
+      )}
 
       {/* Status banner */}
       {statusMessage && (

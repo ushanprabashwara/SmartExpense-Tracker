@@ -37,6 +37,9 @@ There are no tests. After a change, run `lint` and `build`, and say what was not
 - Restore writes the new rows before deleting old ones, so a partial failure does not lose data.
 - A new stored field needs changes in `types.ts`, `schema.sql`, and both `toRow` and `fromRow` in `database.ts`.
 
+- Compare spending with the budget only through `src/lib/budget.ts` (current month, local time).
+- Get today's date from `localDate()` in `src/lib/date.ts`, not `toISOString()`, which is UTC.
+
 ## Supabase rules
 
 Table columns, auth settings and troubleshooting are in [docs/SUPABASE.md](docs/SUPABASE.md). Update it when the schema changes.
@@ -56,6 +59,4 @@ Table columns, auth settings and troubleshooting are in [docs/SUPABASE.md](docs/
 
 ## Known issues
 
-- The budget is monthly, but spending is totalled across all time (`App.tsx`, `BudgetView.tsx`, `Sidebar.tsx`).
 - The About page links to `/SmartExpenseTracker.zip`, which is not in the repository.
-- Default dates come from `toISOString()` (UTC), so they can be a day off near midnight.

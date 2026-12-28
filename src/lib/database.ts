@@ -2,6 +2,7 @@
 // field names and the column names in supabase/schema.sql.
 import { supabase } from './supabase';
 import { AppSettings, BillReminder, SavingsGoal, Transaction } from '../types';
+import { localDate } from './date';
 
 export interface AppData {
   transactions: Transaction[];
@@ -61,7 +62,7 @@ const lists = {
       target_amount: g.targetAmount,
       current_savings: g.currentSavings,
       completed: Boolean(g.completed),
-      date_created: g.dateCreated || new Date().toISOString().split('T')[0]
+      date_created: g.dateCreated || localDate()
     }),
     fromRow: (r: any): SavingsGoal => ({
       id: r.id,

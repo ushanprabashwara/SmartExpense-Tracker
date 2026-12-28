@@ -6,8 +6,10 @@ import {
   AppSettings, 
 } from '../types';
 import * as db from '../lib/database';
+import { Backup } from '../lib/backup';
 import { readBrowserData, removeBrowserData } from '../lib/browserData';
 import { useAuth } from './AuthContext';
+import { localDate } from '../lib/date';
 
 interface AppContextType {
   transactions: Transaction[];
@@ -30,7 +32,8 @@ interface AppContextType {
   clearAllData: () => Promise<boolean>;
   exportToCSV: () => void;
   getBackupJSON: () => string;
-  restoreFromJSON: (jsonStr: string) => Promise<boolean>;
+  restoreBackup: (backup: Backup) => Promise<boolean>;
+  refreshData: () => Promise<void>;
   browserData: db.AppData | null; // left over from the browser-only version
   importBrowserData: () => Promise<boolean>;
   discardBrowserData: () => void;
@@ -135,7 +138,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...goal,
       id: 'sg_' + Date.now() + Math.random().toString(36).substring(2, 7),
       completed: goal.currentSavings >= goal.targetAmount,
-      dateCreated: new Date().toISOString().split('T')[0]
+      dateCreated: localDate()
     };
     setList('savingsGoals', prev => [...prev, newGoal]);
     save(() => db.insertItem('savingsGoals', newGoal));
@@ -233,27 +236,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return JSON.stringify(data, null, 2);
   };
 
-  const restoreFromJSON = async (jsonStr: string): Promise<boolean> => {
-    let parsed: any;
-    try {
-      parsed = JSON.parse(jsonStr);
-    } catch (e) {
-      console.error('Error parsing backup JSON', e);
-      return false;
-    }
-    if (!parsed || typeof parsed !== 'object') return false;
-
-    // Only the parts present in the file are replaced.
-    const names = (['transactions', 'savingsGoals', 'billReminders'] as const)
-      .filter(name => Array.isArray(parsed[name]));
-    const changes: Partial<AppSettings> & { budget?: number } = {};
-    if (parsed.budget !== undefined) changes.budget = Number(parsed.budget);
-    if (parsed.settings?.theme) changes.theme = parsed.settings.theme;
-    if (parsed.settings?.currency) changes.currency = parsed.settings.currency;
-    if (names.length === 0 && Object.keys(changes).length === 0) return false;
-
+  // Replaces only the parts present in the backup.
+  const restoreBackup = async (backup: Backup): Promise<boolean> => {
+    const { budget, currency, theme } = backup;
+    const changes = {
+      ...(budget !== undefined && { budget }),
+      ...(currency && { currency }),
+      ...(theme && { theme })
+    };
     const ok = await save(async () => {
-      for (const name of names) await db.replaceList(userId, name, parsed[name]);
+      for (const name of ['transactions', 'savingsGoals', 'billReminders'] as const) {
+        const items = backup[name];
+        if (items) await db.replaceList(userId, name, items);
+      }
       if (Object.keys(changes).length > 0) await db.saveSettings(userId, changes);
     });
     if (ok) await refresh().catch(e => console.error('Error refreshing data', e));
@@ -313,7 +308,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       clearAllData,
       exportToCSV,
       getBackupJSON,
-      restoreFromJSON,
+      restoreBackup,
+      refreshData: refresh,
       browserData,
       importBrowserData,
       discardBrowserData

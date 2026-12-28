@@ -10,6 +10,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { expensesInMonth, incomeInMonth, spentInMonth } from '../lib/budget';
 import { EXPENSE_CATEGORIES, CURRENCIES } from '../types';
 
 export const BudgetView: React.FC = () => {
@@ -22,24 +23,26 @@ export const BudgetView: React.FC = () => {
   const currencySymbol = CURRENCIES.find(c => c.code === settings.currency)?.symbol || '$';
 
   // Calculations
-  const totalExpense = transactions
-    .filter(t => t.type === 'expense')
-    .reduce((sum, t) => sum + t.amount, 0);
+  const monthExpenses = expensesInMonth(transactions);
+  const monthSpent = spentInMonth(transactions);
+  const monthIncome = incomeInMonth(transactions);
+  const share = (part: number) =>
+    monthIncome > 0 ? `${currencySymbol}${(monthIncome * part).toFixed(0)}` : '-';
 
-  const remaining = budget - totalExpense;
-  const usagePercent = budget > 0 ? (totalExpense / budget) * 100 : 0;
-  const isOverBudget = totalExpense > budget;
+  const remaining = budget - monthSpent;
+  const usagePercent = budget > 0 ? (monthSpent / budget) * 100 : 0;
+  const isOverBudget = monthSpent > budget;
   const isNearLimit = usagePercent >= 80 && usagePercent <= 100;
 
   // Calculate category spending breakdown
   const categorySpending = EXPENSE_CATEGORIES.map(category => {
-    const amount = transactions
-      .filter(t => t.type === 'expense' && t.category === category)
+    const amount = monthExpenses
+      .filter(t => t.category === category)
       .reduce((sum, t) => sum + t.amount, 0);
     return {
       category,
       amount,
-      percentage: totalExpense > 0 ? (amount / totalExpense) * 100 : 0
+      percentage: monthSpent > 0 ? (amount / monthSpent) * 100 : 0
     };
   }).filter(c => c.amount > 0) // only show categories with spending
     .sort((a, b) => b.amount - a.amount);
@@ -112,7 +115,7 @@ export const BudgetView: React.FC = () => {
                   </span>
                   <input
                     type="number"
-                    step="50"
+                    step="0.01"
                     min="0"
                     required
                     value={newBudget}
@@ -157,7 +160,7 @@ export const BudgetView: React.FC = () => {
               <div className="flex items-start gap-2.5 p-3.5 rounded-xl border border-rose-100 dark:border-rose-900/30 bg-rose-50/50 dark:bg-rose-950/10 text-xs text-rose-700 dark:text-rose-400 leading-relaxed">
                 <AlertTriangle size={16} className="mt-0.5 shrink-0 text-rose-500" />
                 <div>
-                  <span className="font-bold">Budget Overrun!</span> You have exceeded your monthly limit by {currencySymbol}{(totalExpense - budget).toFixed(2)}. Highly recommend halting additional expense entries.
+                  <span className="font-bold">Budget Overrun!</span> You have exceeded your monthly limit by {currencySymbol}{(monthSpent - budget).toFixed(2)}. Highly recommend halting additional expense entries.
                 </div>
               </div>
             )}
@@ -176,7 +179,7 @@ export const BudgetView: React.FC = () => {
               <div className="flex justify-between text-xs">
                 <span className="font-medium text-slate-500 dark:text-slate-400">Budget Progress</span>
                 <span className="font-semibold text-slate-700 dark:text-slate-300">
-                  {currencySymbol}{totalExpense.toFixed(2)} spent ({usagePercent.toFixed(0)}%)
+                  {currencySymbol}{monthSpent.toFixed(2)} spent ({usagePercent.toFixed(0)}%)
                 </span>
               </div>
               <div className="w-full bg-slate-100 dark:bg-slate-800 h-3 rounded-full overflow-hidden">
@@ -205,22 +208,24 @@ export const BudgetView: React.FC = () => {
             <div>
               <h3 className="font-display font-semibold text-base">The 50/30/20 Guideline</h3>
               <p className="text-xs text-indigo-200/80 mt-1.5 leading-relaxed">
-                If your monthly income is {currencySymbol}{ (transactions.filter(t => t.type === 'income').reduce((s,t) => s + t.amount, 0) || 3000).toLocaleString(undefined, { maximumFractionDigits: 0 }) }:
+                {monthIncome > 0
+                  ? `Your income this month is ${currencySymbol}${monthIncome.toLocaleString(undefined, { maximumFractionDigits: 0 })}:`
+                  : "Add this month's income to see your amounts."}
               </p>
             </div>
             
             <div className="space-y-2 text-xs">
               <div className="flex justify-between border-b border-white/10 pb-1.5">
                 <span className="text-indigo-200/60">50% Needs (Rent, Utilities):</span>
-                <span className="font-semibold">{currencySymbol}{((transactions.filter(t => t.type === 'income').reduce((s,t) => s + t.amount, 0) || 3000) * 0.5).toFixed(0)}</span>
+                <span className="font-semibold">{share(0.5)}</span>
               </div>
               <div className="flex justify-between border-b border-white/10 pb-1.5">
                 <span className="text-indigo-200/60">30% Wants (Shopping, Fun):</span>
-                <span className="font-semibold">{currencySymbol}{((transactions.filter(t => t.type === 'income').reduce((s,t) => s + t.amount, 0) || 3000) * 0.3).toFixed(0)}</span>
+                <span className="font-semibold">{share(0.3)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-indigo-200/60">20% Savings (Goals, Debt):</span>
-                <span className="font-semibold text-emerald-300">{currencySymbol}{((transactions.filter(t => t.type === 'income').reduce((s,t) => s + t.amount, 0) || 3000) * 0.2).toFixed(0)}</span>
+                <span className="font-semibold text-emerald-300">{share(0.2)}</span>
               </div>
             </div>
           </div>
@@ -235,13 +240,13 @@ export const BudgetView: React.FC = () => {
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm p-6">
         <h3 className="font-display font-semibold text-base text-slate-800 dark:text-white mb-4 flex items-center gap-1.5">
           <TrendingUp size={18} className="text-indigo-500" />
-          Sector Spend Breakdown
+          This Month's Spending by Category
         </h3>
 
         {categorySpending.length === 0 ? (
           <div className="py-12 text-center text-slate-400 dark:text-slate-500">
             <Landmark size={32} className="mx-auto mb-2 text-slate-300 dark:text-slate-700" />
-            <p className="text-sm font-medium">No expenses recorded yet</p>
+            <p className="text-sm font-medium">No expenses this month</p>
             <p className="text-xs mt-1">Expenses will automatically map into categories here.</p>
           </div>
         ) : (
@@ -254,7 +259,7 @@ export const BudgetView: React.FC = () => {
                   </span>
                   <div className="flex items-center gap-1.5 font-mono">
                     <span className="font-semibold text-slate-700 dark:text-slate-200">{currencySymbol}{item.amount.toFixed(2)}</span>
-                    <span className="text-slate-400">({item.percentage.toFixed(0)}% of expenses)</span>
+                    <span className="text-slate-400">({item.percentage.toFixed(0)}% of this month)</span>
                   </div>
                 </div>
 
