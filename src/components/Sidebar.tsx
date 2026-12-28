@@ -124,8 +124,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, onQui
             {currencySymbol}{currentBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Budget: {currencySymbol}{budget}</span>
-            <span>Used: {Math.round((spentInMonth(transactions) / (budget || 1)) * 100)}%</span>
+            {budget > 0 ? (
+              <>
+                <span>Budget: {currencySymbol}{budget}</span>
+                <span>Used: {Math.round((spentInMonth(transactions) / budget) * 100)}%</span>
+              </>
+            ) : (
+              <>
+                <span>No budget set</span>
+                <span>Spent: {currencySymbol}{spentInMonth(transactions).toLocaleString()}</span>
+              </>
+            )}
           </div>
         </div>
 

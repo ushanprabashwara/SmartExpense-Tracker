@@ -143,9 +143,11 @@ export const BudgetView: React.FC = () => {
               <div>
                 <div className="flex items-baseline gap-2">
                   <span className="font-display font-bold text-3xl lg:text-4xl text-slate-800 dark:text-white">
-                    {currencySymbol}{budget.toLocaleString(undefined, { minimumFractionDigits: 0 })}
+                    {budget > 0 ? `${currencySymbol}${budget.toLocaleString()}` : 'No budget set'}
                   </span>
-                  <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">Limit Per Month</span>
+                  {budget > 0 && (
+                    <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">Limit Per Month</span>
+                  )}
                 </div>
                 {saveSuccess && (
                   <div className="text-[11px] text-emerald-600 font-medium mt-1 flex items-center gap-1">
@@ -177,26 +179,36 @@ export const BudgetView: React.FC = () => {
             {/* Progress indicators */}
             <div className="space-y-2 pt-2">
               <div className="flex justify-between text-xs">
-                <span className="font-medium text-slate-500 dark:text-slate-400">Budget Progress</span>
+                <span className="font-medium text-slate-500 dark:text-slate-400">
+                  {budget > 0 ? 'Budget Progress' : 'This month'}
+                </span>
                 <span className="font-semibold text-slate-700 dark:text-slate-300">
-                  {currencySymbol}{monthSpent.toFixed(2)} spent ({usagePercent.toFixed(0)}%)
+                  {currencySymbol}{monthSpent.toFixed(2)} spent{budget > 0 && ` (${usagePercent.toFixed(0)}%)`}
                 </span>
               </div>
-              <div className="w-full bg-slate-100 dark:bg-slate-800 h-3 rounded-full overflow-hidden">
-                <div 
-                  style={{ width: `${Math.min(usagePercent, 100)}%` }}
-                  className={`h-full rounded-full transition-all duration-500 ${isOverBudget ? 'bg-rose-500' : isNearLimit ? 'bg-amber-500' : 'bg-emerald-500'}`}
-                />
-              </div>
+              {budget > 0 ? (
+                <div className="w-full bg-slate-100 dark:bg-slate-800 h-3 rounded-full overflow-hidden">
+                  <div 
+                    style={{ width: `${Math.min(usagePercent, 100)}%` }}
+                    className={`h-full rounded-full transition-all duration-500 ${isOverBudget ? 'bg-rose-500' : isNearLimit ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                  />
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Use the edit button above to set a monthly limit.
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-            <span className="text-slate-400 dark:text-slate-500">Remaining Balance:</span>
-            <span className={`font-mono font-bold text-sm ${remaining >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-              {remaining >= 0 ? '' : '-'}{currencySymbol}{Math.abs(remaining).toFixed(2)} {remaining >= 0 ? 'Available' : 'Deficit'}
-            </span>
-          </div>
+          {budget > 0 && (
+            <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+              <span className="text-slate-400 dark:text-slate-500">Remaining Balance:</span>
+              <span className={`font-mono font-bold text-sm ${remaining >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                {remaining >= 0 ? '' : '-'}{currencySymbol}{Math.abs(remaining).toFixed(2)} {remaining >= 0 ? 'Available' : 'Deficit'}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Budget Insight Card (Right Column) */}

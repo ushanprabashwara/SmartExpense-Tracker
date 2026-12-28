@@ -101,7 +101,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
   // Generate spending insights
   const insights: { type: 'warning' | 'info' | 'success'; text: string }[] = [];
   
-  if (budgetUsagePercent >= 80) {
+  if (budget <= 0) {
+    insights.push({
+      type: 'info',
+      text: 'Set a monthly budget to see how much you have left to spend.'
+    });
+  } else if (budgetUsagePercent >= 80) {
     insights.push({
       type: 'warning',
       text: `Alert: You've consumed ${budgetUsagePercent.toFixed(1)}% of your monthly budget (${symbol}${monthSpent.toFixed(2)} out of ${symbol}${budget}). Consider restricting non-essential purchases.`
@@ -244,22 +249,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
           <div className="absolute top-0 left-0 w-1.5 h-full bg-amber-500" />
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">Budget Limit</span>
-            <div className={`p-1.5 rounded-lg text-xs font-semibold ${budgetUsagePercent >= 80 ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/20 dark:text-rose-400' : 'bg-amber-50 text-amber-600 dark:bg-amber-950/20 dark:text-amber-400'}`}>
-              {budgetUsagePercent.toFixed(0)}% Used
-            </div>
+            {budget > 0 && (
+              <div className={`p-1.5 rounded-lg text-xs font-semibold ${budgetUsagePercent >= 80 ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/20 dark:text-rose-400' : 'bg-amber-50 text-amber-600 dark:bg-amber-950/20 dark:text-amber-400'}`}>
+                {budgetUsagePercent.toFixed(0)}% Used
+              </div>
+            )}
           </div>
-          <div className="font-display font-bold text-2xl lg:text-3xl text-slate-800 dark:text-white">
-            {symbol}{remainingBudget.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-            <span className="text-xs text-slate-400 dark:text-slate-500 font-normal ml-1">left of {symbol}{budget}</span>
-          </div>
-          
-          {/* Animated Budget Progress bar */}
-          <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
-            <div 
-              style={{ width: `${Math.min(budgetUsagePercent, 100)}%` }}
-              className={`h-full rounded-full transition-all duration-500 ${budgetUsagePercent >= 80 ? 'bg-rose-500' : budgetUsagePercent >= 50 ? 'bg-amber-500' : 'bg-emerald-500'}`}
-            />
-          </div>
+          {budget > 0 ? (
+            <>
+              <div className="font-display font-bold text-2xl lg:text-3xl text-slate-800 dark:text-white">
+                {symbol}{remainingBudget.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                <span className="text-xs text-slate-400 dark:text-slate-500 font-normal ml-1">left of {symbol}{budget}</span>
+              </div>
+
+              {/* Animated Budget Progress bar */}
+              <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
+                <div 
+                  style={{ width: `${Math.min(budgetUsagePercent, 100)}%` }}
+                  className={`h-full rounded-full transition-all duration-500 ${budgetUsagePercent >= 80 ? 'bg-rose-500' : budgetUsagePercent >= 50 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="font-display font-bold text-xl text-slate-800 dark:text-white">No budget set</div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                {symbol}{monthSpent.toLocaleString()} spent this month
+              </p>
+              <button
+                onClick={() => onNavigate('budget')}
+                className="mt-2 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                Set a budget
+              </button>
+            </>
+          )}
         </div>
       </div>
 
