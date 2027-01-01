@@ -8,9 +8,9 @@ A personal finance web app for tracking income, expenses, budgets, savings goals
 - Monthly budget limit with an over-budget warning
 - Savings goals and bill reminders
 - Charts and reports
-- Multiple currencies (including LKR) and light or dark theme
-- CSV export, and JSON backup and restore
-- Email and password or Google sign-in, with password reset
+- Multiple currencies (including LKR)
+- JSON backup and restore, with a confirmation before your data is replaced
+- Email and password or Google sign-in, with password rules and password reset
 
 ## Tech stack
 
@@ -52,6 +52,7 @@ In the Supabase dashboard:
 
 - **Authentication → URL Configuration:** add `http://localhost:3000/**` and your live site address to the redirect URLs.
 - **Authentication → Sign In / Providers:** enable Email. For the Google button, also enable Google with OAuth credentials from Google Cloud Console.
+- **Password rules:** under the Email provider, set the minimum length to 10 and require lowercase and uppercase letters, digits and symbols. The app asks for the same rules. If you change them, update [`src/lib/password.ts`](src/lib/password.ts) too.
 - **Email delivery:** Supabase's built-in email service is only for testing. It sends to members of your Supabase organisation, at a low rate. Set up your own SMTP service before other people sign up.
 
 ### 5. Run
@@ -84,14 +85,19 @@ src/
   App.tsx                      Sign-in gate, page switching, quick-add popup
   types.ts                     Shared types, categories and currencies
   index.css                    Tailwind theme and global styles
-  components/                  Pages (*View.tsx), sidebar, sign-in screen, import banner
+  components/                  Pages (*View.tsx), sidebar, sign-in screen, banners, restore dialog
+    auth/                      Parts of the sign-in screen
   context/
     AuthContext.tsx            Sign-in session
     AppContext.tsx             App data and every action that changes it
   lib/
     supabase.ts                Supabase client
     database.ts                Database reads and writes
+    backup.ts                  Checks a backup file before it is restored
     browserData.ts             Data left over from the earlier browser-only version
+    budget.ts                  Monthly budget calculations
+    date.ts                    Today's date in local time
+    password.ts                Password rules
 ```
 
 ## Data and security
